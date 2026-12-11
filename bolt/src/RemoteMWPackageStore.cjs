@@ -32,6 +32,10 @@ class RemoteMWPackageStore {
       return null;
     }
   }
+
+  getVersions(id) {
+    return this.remote.listDir(`${config.REMOTE_MW_PACKAGE_STORE_DIR}/${id}`);
+  }
 }
 
 exports.RemoteMWPackageStore = RemoteMWPackageStore;
