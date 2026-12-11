@@ -273,6 +273,28 @@ they must be available in the [local package store](#local-package-store).
 The tool uses these dependencies to eliminate redundant artifacts from the root filesystem (e.g. the OCI image contents).
 Missing dependencies cause `bolt make` to fail.
 
+### Dependency version ranges
+
+A dependency version may be an exact version (`0.4.0`), `"auto"` (see [Automatic Versioning](#automatic-versioning)),
+or a range:
+
+| Range     | Matches             |
+|-----------|---------------------|
+| `^0.4.0`  | `>=0.4.0 <0.5.0`    |
+| `~0.4.0`  | `>=0.4.0 <0.5.0`    |
+| `>=0.4.0` | `0.4.0` or newer    |
+
+`^` and `~` follow the usual semantic versioning rules: `^1.2.3` matches `>=1.2.3 <2.0.0`, and
+`~1.2.3` matches `>=1.2.3 <1.3.0`. Versions must have the form `X.Y.Z`; any other range syntax
+(for example `=>0.4.0`) is rejected.
+
+- The highest version satisfying the range is selected from the [local package store](#local-package-store).
+- The range is stored in the package config exactly as written; the selected version is not recorded.
+  `bolt run` resolves the range again on the device, using the packages deployed in
+  `/data/bolt/packages` and, if none satisfies it, the middleware package store.
+- Because the range is resolved separately at build and run time, a newer matching package
+  installed on the device may be selected than the one used to build.
+
 ## Local Package Store
 
 See [local-package-store.md](local-package-store.md).
