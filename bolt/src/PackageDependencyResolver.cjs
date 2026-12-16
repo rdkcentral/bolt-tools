@@ -18,15 +18,28 @@
 */
 
 const { PackageConfig } = require('./PackageConfig.cjs');
+const { isVersionRange } = require('./dependency-version.cjs');
 
 class PackageDependencyResolver {
   static getDependencies(basePackageFullName, packageProvider) {
     const packages = [];
     const pkgs = new Map();
 
-    function gatherPackages(fullName) {
-      const pkg = packageProvider.getPackage(fullName);
+    function findDependency(id, version) {
+      if (isVersionRange(version)) {
+        const pkg = packageProvider.resolvePackage(id, version);
+        if (!pkg) {
+          throw new Error(`Required package ${id} matching version "${version}" not found!\n` +
+            'Please deliver it in the "bolts" directory.'
+          );
+        }
+        return { pkg, fullName: pkg.fullName };
+      }
+      const fullName = PackageConfig.makeFullName(id, version);
+      return { pkg: packageProvider.getPackage(fullName), fullName };
+    }
 
+    function gatherPackages(fullName, pkg) {
       if (!pkg) {
         throw new Error(`Required ${fullName}.bolt package not found!\n` +
           'Please deliver it in the "bolts" directory.'
@@ -41,8 +54,8 @@ class PackageDependencyResolver {
           const dependencies = pkg.getDependencies();
 
           for (const dependency in dependencies) {
-            const depPkgName = PackageConfig.makeFullName(dependency, dependencies[dependency]);
-            gatherPackages(depPkgName);
+            const dep = findDependency(dependency, dependencies[dependency]);
+            gatherPackages(dep.fullName, dep.pkg);
           }
 
           packages.push(pkg);
@@ -56,7 +69,7 @@ class PackageDependencyResolver {
       }
     }
 
-    gatherPackages(basePackageFullName);
+    gatherPackages(basePackageFullName, packageProvider.getPackage(basePackageFullName));
 
     return packages;
   }

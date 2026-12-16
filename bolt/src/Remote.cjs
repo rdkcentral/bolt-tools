@@ -99,6 +99,10 @@ class Remote {
     return exec(`ssh ${this.name} "test -d '${path}'"; echo $?`).trim() === "0";
   }
 
+  listDir(dir) {
+    return exec(`ssh ${this.name} "ls -1 '${dir}' 2>/dev/null"; true`).split('\n').filter(Boolean);
+  }
+
   socketExists(path) {
     return exec(`ssh ${this.name} "test -S '${path}'"; echo $?`).trim() === "0";
   }

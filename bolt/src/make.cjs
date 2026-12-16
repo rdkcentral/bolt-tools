@@ -44,6 +44,10 @@ class PackageProvider {
     }
     return this.packageStore?.getPackage(fullPackageName);
   }
+
+  resolvePackage(id, versionRange) {
+    return this.packageStore?.resolvePackage(id, versionRange);
+  }
 }
 
 function detectBitbakeEnvironment() {

@@ -17,9 +17,10 @@
  * limitations under the License.
 */
 
-const { statSync } = require('node:fs');
+const { statSync, readdirSync } = require('node:fs');
 const { resolve } = require('path');
 const { Package } = require('./Package.cjs');
+const { pickHighest, extractVersions } = require('./dependency-version.cjs');
 
 const PACKAGE_STORE_DIR = 'bolts';
 const MAX_DEPTH = 100;
@@ -61,6 +62,12 @@ class PackageStore {
 
   getPackage(packageFullName) {
     return Package.fromPathAndFullName(this.generatePackagePath(packageFullName), packageFullName, this.workDir);
+  }
+
+  resolvePackage(id, versionRange) {
+    const names = readdirSync(this.path);
+    const version = pickHighest(extractVersions(names, id, Package.makeFileName('')), versionRange);
+    return version ? this.getPackage(`${id}+${version}`) : null;
   }
 
   getPath() {

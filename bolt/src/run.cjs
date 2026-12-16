@@ -22,6 +22,7 @@ const runtime = require('./runtime-config.cjs');
 const { makeTemplate, applyGPUConfig } = require('./runtime-config.cjs');
 const config = require('./config.cjs');
 const { Package } = require('./Package.cjs');
+const { isVersionRange, pickHighest, extractVersions } = require('./dependency-version.cjs');
 const { RemoteMWPackageStore } = require('./RemoteMWPackageStore.cjs');
 const { RemotePackageManager } = require('./RemotePackageManager.cjs');
 const { RemoteAppManager } = require('./RemoteAppManager.cjs');
@@ -243,6 +244,29 @@ function makePkgName(id, version) {
   return id + "+" + version;
 }
 
+function getDeployedVersions(remote, id) {
+  return extractVersions(remote.listDir(config.REMOTE_PACKAGES_DIR), id);
+}
+
+function resolveDeployedVersion(remote, id, version) {
+  if (!isVersionRange(version)) {
+    return version;
+  }
+  const resolved = pickHighest(getDeployedVersions(remote, id), version);
+  if (!resolved) {
+    throw new Error(`Package ${id} matching version "${version}" not found!`);
+  }
+  return resolved;
+}
+
+function resolveVersionFromDeviceOrStore(remote, store, id, range) {
+  const resolved = pickHighest(getDeployedVersions(remote, id), range) ?? pickHighest(store.getVersions(id), range);
+  if (!resolved) {
+    throw new Error(`Package ${id} matching version "${range}" not found!`);
+  }
+  return resolved;
+}
+
 function getConfigs(remote, pkg) {
   const configs = [];
   const pkgs = new Map();
@@ -258,7 +282,7 @@ function getConfigs(remote, pkg) {
         pkgs.set(config.id, config.version);
 
         for (const dependency in config.dependencies) {
-          const depPkgName = makePkgName(dependency, config.dependencies[dependency]);
+          const depPkgName = makePkgName(dependency, resolveDeployedVersion(remote, dependency, config.dependencies[dependency]));
           gatherConfigs(depPkgName);
         }
 
@@ -296,6 +320,10 @@ function addDeviceGPULayer(remote, bundleConfig, layerDirs) {
 function deployFromRemoteStoreIfNeeded(remote, store, id, version, pkgs) {
   if (pkgs.has(id)) return;
   pkgs.add(id);
+
+  if (isVersionRange(version)) {
+    version = resolveVersionFromDeviceOrStore(remote, store, id, version);
+  }
 
   if (!remote.dirExists(remote.getPkgDir({ id, version }))) {
     const storePkgPath = store.getPackagePath(id, version);
