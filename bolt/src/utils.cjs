@@ -22,6 +22,10 @@ const { join, dirname, basename, isAbsolute, resolve, relative, sep } = require(
 const { execSync, execFileSync, spawnSync } = require('node:child_process');
 const config = require('./config.cjs');
 
+const KIB = 1024;
+const MIB = 1024 * KIB;
+const GIB = 1024 * MIB;
+
 function runSync(params, run) {
   try {
     return run(Object.assign({
@@ -198,6 +202,29 @@ function throwIfAny(messages, title, noun, hint = '') {
   }
 }
 
+function escapeCharacter(char) {
+  const hexCode = char.charCodeAt(0).toString(16).padStart(4, '0');
+  return `\\u${hexCode}`;
+}
+
+function escapeForPrinting(value) {
+  const controlChars = /[\p{Cc}\p{Bidi_Control}]/gu;
+  return String(value).replace(controlChars, escapeCharacter);
+}
+
+function formatSize(bytes) {
+  if (bytes >= GIB) {
+    return `${(bytes / GIB).toFixed(1)} GiB (${bytes} bytes)`;
+  }
+  if (bytes >= MIB) {
+    return `${(bytes / MIB).toFixed(1)} MiB (${bytes} bytes)`;
+  }
+  if (bytes >= KIB) {
+    return `${(bytes / KIB).toFixed(1)} KiB (${bytes} bytes)`;
+  }
+  return `${bytes} bytes`;
+}
+
 exports.exec = exec;
 exports.execv = execv;
 exports.execNoOutput = execNoOutput;
@@ -214,3 +241,5 @@ exports.touchUnder = touchUnder;
 exports.isUnder = isUnder;
 exports.getPathSegments = getPathSegments;
 exports.throwIfAny = throwIfAny;
+exports.escapeForPrinting = escapeForPrinting;
+exports.formatSize = formatSize;
