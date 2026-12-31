@@ -194,7 +194,7 @@ async function extractPackage(pkgPath, options) {
             }
           }
           await writeStream(
-            createReadStream(contentLayer.path, range),
+            createReadStream(pkg.getContentLayerPath(), range),
             makeName(userName, `layer.${Package.mediaTypeToExtension(contentLayer.mediaType)}`));
           break;
         }

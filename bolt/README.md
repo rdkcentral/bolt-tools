@@ -108,6 +108,11 @@ Usage:
   bolt extract <oci-image.tar> <layer.tgz>
       [DEPRECATED] Extract the top filesystem layer from an OCI image
 
+  bolt info <package.bolt>
+      Display information about a bolt package: identity, version, platform,
+      dependencies, content layer and signature status
+      See https://github.com/rdkcentral/bolt-tools/blob/main/bolt/docs/info.md
+
   bolt pack <config.json> <layer.tgz> [--key=<key.pem>] [--cert=<cert.pem>]
       Combine a package config and a rootfs layer into a bolt package
       --key=<key.pem>     Sign the package using the given private key (PEM format)
@@ -173,6 +178,7 @@ Detailed descriptions of the individual commands are available in the [docs](doc
 | `bolt make` | [docs/make.md](docs/make.md) | Build a bolt package from instructions in a `.bolt.json` configuration file |
 | `bolt edit` | [docs/edit.md](docs/edit.md) | Produce a new bolt package from an existing one with a replaced package config |
 | `bolt extract` | [docs/extract.md](docs/extract.md) | Pull individual components out of an existing bolt package |
+| `bolt info` | [docs/info.md](docs/info.md) | Display information about an existing bolt package |
 | `bolt fetch` | [docs/fetch.md](docs/fetch.md) | Download a bolt package from a remote package store |
 | `bolt push` | [docs/push.md](docs/push.md) | Copy a bolt package to a remote device and optionally install it |
 | `bolt run` | [docs/run.md](docs/run.md) | Execute a bolt package on a remote device |

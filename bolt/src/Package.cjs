@@ -80,9 +80,12 @@ class Package {
     return statSync(path, { throwIfNoEntry: false })?.isFile();
   }
 
-  static getPathFromInfo(ociDir, entry) {
+  static getBlobName(entry) {
+    if (!/^[a-z0-9]+:[0-9a-f]+$/.test(entry.digest)) {
+      throw new Error('Invalid digest in the package');
+    }
     const [algo, digest] = entry.digest.split(":");
-    return ociDir + "/blobs/" + algo + "/" + digest;
+    return `blobs/${algo}/${digest}`;
   }
 
   static isPackageManifest(manifest) {
@@ -151,9 +154,16 @@ class Package {
     this.layerDir = "";
   }
 
+  readJSON(fileName) {
+    if (this.workDir) {
+      return JSON.parse(readFileSync(`${this.getOCIDir()}/${fileName}`));
+    }
+    return JSON.parse(execv('unzip', ['-p', this.path, fileName], { maxBuffer: Infinity }));
+  }
+
   getIndex() {
     if (!this.index) {
-      this.index = JSON.parse(readFileSync(this.getIndexPath()));
+      this.index = this.readJSON('index.json');
     }
     return this.index;
   }
@@ -164,7 +174,7 @@ class Package {
       if (index.mediaType === "application/vnd.oci.image.index.v1+json") {
         for (const info of index.manifests ?? []) {
           if (info.mediaType === "application/vnd.oci.image.manifest.v1+json") {
-            const manifest = JSON.parse(readFileSync(this.getBlobPath(info)));
+            const manifest = this.readJSON(Package.getBlobName(info));
             if (Package.isPackageManifest(manifest)) {
               this.manifestInfo = info;
               this.manifest = manifest;
@@ -178,13 +188,13 @@ class Package {
         this.manifest = index;
         return this.manifest;
       }
-      throw new Error(`Package manifest not found in ${this.getOCIDir()}!`);
+      throw new Error(`Package manifest not found in ${this.path}!`);
     }
     return this.manifest;
   }
 
   getBlobPath(entry) {
-    return Package.getPathFromInfo(this.getOCIDir(), entry);
+    return `${this.getOCIDir()}/${Package.getBlobName(entry)}`;
   }
 
   getIndexPath() {
@@ -200,19 +210,24 @@ class Package {
     return this.manifestInfo ? this.getBlobPath(this.manifestInfo) : this.getIndexPath();
   }
 
-  getSignatureManifestPath() {
+  getSignatureManifestInfo() {
     for (const info of this.getIndex().manifests ?? []) {
       if (info.annotations?.["org.opencontainers.image.ref.name"]?.endsWith(".sig")) {
-        return this.getBlobPath(info);
+        return info;
       }
     }
     return null;
   }
 
+  getSignatureManifestPath() {
+    const info = this.getSignatureManifestInfo();
+    return info ? this.getBlobPath(info) : null;
+  }
+
   getSignatureManifest() {
     if (this.signatureManifest === undefined) {
-      const signatureManifestPath = this.getSignatureManifestPath();
-      this.signatureManifest = signatureManifestPath ? JSON.parse(readFileSync(signatureManifestPath)) : null;
+      const info = this.getSignatureManifestInfo();
+      this.signatureManifest = info ? this.readJSON(Package.getBlobName(info)) : null;
     }
     return this.signatureManifest;
   }
@@ -249,12 +264,17 @@ class Package {
       return null;
     }
     const offset = parseInt(layer.annotations?.["org.rdk.package.content.dmverity.offset"], 10);
+    const isValidOffset = offset > 0 && offset <= layer.size;
     return {
       mediaType: layer.mediaType,
-      path: this.getBlobPath(layer),
+      size: layer.size,
       hasDmverity: layer.mediaType.includes("dmverity"),
-      dmverityOffset: Number.isInteger(offset) && offset > 0 ? offset : undefined,
+      dmverityOffset: isValidOffset ? offset : undefined,
     };
+  }
+
+  getContentLayerPath() {
+    return this.getBlobPath(this.getManifest().layers.at(-1));
   }
 
   extractRootfs(outDir) {
@@ -262,15 +282,14 @@ class Package {
     if (!layer) {
       throw new Error(`Package has no content layer`);
     }
-    Package.extractLayer(layer.path, layer.mediaType, outDir);
+    Package.extractLayer(this.getContentLayerPath(), layer.mediaType, outDir);
   }
 
   getConfig() {
     if (!this.config) {
-      this.config = PackageConfig.fromPath(this.getConfigPath());
-      if (!this.config) {
-        throw new Error(`Package config is invalid in ${this.getOCIDir()}`);
-      }
+      const data = this.readJSON(Package.getBlobName(this.getManifest().config));
+      PackageConfig.validate(data);
+      this.config = new PackageConfig(data);
     }
     return this.config;
   }

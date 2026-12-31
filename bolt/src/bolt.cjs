@@ -29,6 +29,7 @@ const { run, runOptions } = require('./run.cjs');
 const { make, makeOptions } = require('./make.cjs');
 const { edit, editOptions } = require('./edit.cjs');
 const { fetch, fetchOptions } = require('./fetch.cjs');
+const { info } = require('./info.cjs');
 
 function help() {
   console.log(`
@@ -113,6 +114,11 @@ Usage:
   bolt extract <oci-image.tar> <layer.tgz>
       [DEPRECATED] Extract the top filesystem layer from an OCI image
 
+  bolt info <package.bolt>
+      Display information about a bolt package: identity, version, platform,
+      dependencies, content layer and signature status
+      See https://github.com/rdkcentral/bolt-tools/blob/main/bolt/docs/info.md
+
   bolt pack <config.json> <layer.tgz> [--key=<key.pem>] [--cert=<cert.pem>]
       Combine a package config and a rootfs layer into a bolt package
       --key=<key.pem>     Sign the package using the given private key (PEM format)
@@ -181,6 +187,7 @@ const commands = {
   make: { args: 1, handler: make, options: makeOptions },
   edit: { args: 1, handler: edit, options: editOptions },
   fetch: { args: 1, handler: fetch, options: fetchOptions },
+  info: { args: 1, handler: info },
 };
 
 function checkOptions(provided, allowed) {
